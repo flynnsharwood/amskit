@@ -4,7 +4,7 @@ export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1 PATH="$HOME/amskit/bin:$HOME/.loca
 K="$(cd "$(dirname "$0")" && pwd)"; row() { printf '%-14s %s\n' "$1" "$2"; }
 envbin() { for r in "$MAMBA_ROOT_PREFIX" /opt/amskit/mamba; do [ -x "$r/envs/$1/bin/$2" ] && { echo "$r/envs/$1/bin/$2"; return 0; }; done; return 1; }
 where() { command -v "$1" 2>/dev/null || envbin "$2" "$1"; }
-row "HWLOC fix" "$(grep -qs 'HWLOC_COMPONENTS=-gl' /etc/environment && echo "OK   system-wide (/etc/environment)" || { grep -qs 'HWLOC_COMPONENTS=-gl' "$HOME/.bashrc" && echo "OK   in ~/.bashrc"; } || echo "NOT in ~/.bashrc (run install.sh or fix.sh); set for this script only")"
+row "HWLOC fix" "$(grep -qs 'HWLOC_COMPONENTS=-gl' /etc/environment && echo "OK   system-wide (/etc/environment)" || { grep -qs 'HWLOC_COMPONENTS=-gl' "$HOME/.bashrc" && echo "OK   in ~/.bashrc"; } || echo "NOT set (admin: sudo bash admin_setup.sh; or user: bash fix.sh), set for this check only")"
 T=$(mktemp -d); cd "$T" || exit 1
 # LAMMPS: real 100-step LJ run + packages
 L=$(where lmp lammps)
@@ -15,7 +15,7 @@ if [ -n "$L" ]; then
   case $rc in 0) row LAMMPS "OK   $L (100 steps ran)";; 124) row LAMMPS "HANGS: HWLOC fix missing? (bash ~/amskit/fix.sh)";; *) row LAMMPS "FAILED exit $rc: $T/l.out";; esac
   h=$(timeout 10 "$L" -h </dev/null 2>/dev/null); miss=""
   for s in harmonic "lj/cut/coul/long" pppm shake rigid gcmc msd rdf; do grep -qw -- "$s" <<<"$h" || miss="$miss $s"; done
-  [ -z "$miss" ] && row "  packages" "OK   bonds, coul/long+pppm, shake, rigid, gcmc" || row "  packages" "MISSING:$miss  -> use 'amslmp' (needs install.sh --tools)"
+  [ -z "$miss" ] && row "  packages" "OK   bonds, coul/long+pppm, shake, rigid, gcmc" || row "  packages" "MISSING:$miss  -> use 'amslmp' (needs env lammps: admin_setup.sh or install.sh --tools)"
 else row LAMMPS "MISSING (bash ~/amskit/install.sh --tools)"; fi
 timeout 40 "$K/bin/amslmp" -np 2 -in in.t </dev/null >m.out 2>&1 && row "amslmp -np 2" "OK   $("$K/bin/amslmp" --which | tr '\n' ' ')(use -np <= $(lscpu -p=core 2>/dev/null | grep -v '#' | sort -u | wc -l) physical cores)" || row "amslmp -np 2" "FAILED: $T/m.out (run serial: amslmp -in ...)"
 E=$(envbin lammps lmp); [ -n "$E" ] && [ "$E" != "$L" ] && row "  env lammps" "OK   $E (amslmp uses it if the system lmp lacks packages)"

@@ -1,5 +1,15 @@
 # amskit: AMS (CHE F497) Part B kit for the IPC lab
 
+## With the ADMIN account (before the exam): fixes every account on this PC
+```
+curl -fsSL https://is.gd/amskit26a | sudo bash          # apt (only missing), /etc fixes, /opt/amskit + content, envs, commands
+```
+Then log out, log in to the **exam (normal) account**, open a terminal: `amscheck` (every line OK).
+In the exam account: files in `/opt/amskit/content`, templates `cp -r /opt/amskit/kit/lammps/cnt_gas ~/partB`, run LAMMPS with `amslmp`.
+After the exam (optional): `sudo bash /opt/amskit/admin_setup.sh --undo`.
+
+## Without admin (own account only)
+
 ```
 curl -fsSL https://is.gd/amskit26 | bash                 # kit + lab-PC fixes + content (asks for the content password)
 curl -fsSL https://is.gd/amskit26 | bash -s -- --tools   # + LAMMPS with every package, packmol, QE, VMD (micromamba, no admin), only what is missing
