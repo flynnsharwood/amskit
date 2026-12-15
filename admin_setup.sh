@@ -4,6 +4,7 @@
 #   curl -fsSL https://is.gd/amskit26a | sudo bash               everything below
 #   sudo bash admin_setup.sh --no-apt                             skip apt (no package installs)
 #   sudo bash admin_setup.sh --ai                                 also Claude Code for all users (/usr/local/bin/claude)
+#   sudo AMSKIT_PW=... bash admin_setup.sh                       password without a prompt
 #   sudo bash admin_setup.sh --undo                               remove everything this script added (after the exam)
 # Then log in to the normal account, open a terminal:  amscheck      (= bash /opt/amskit/tools.sh)
 #
@@ -59,7 +60,7 @@ else echo "   skipped"; fi
 
 echo "== 2/7 system-wide environment"
 touch /etc/environment
-sed -i '/^# amskit begin$/,/^# amskit end$/d' /etc/environment
+e=$(sed '/^# amskit begin$/,/^# amskit end$/d' /etc/environment); printf '%s\n' "$e" | sed '/^$/d' > /etc/environment
 printf '%s\n' '# amskit begin' 'HWLOC_COMPONENTS=-gl' 'OMP_NUM_THREADS=1' "AMSKIT=$O" "MAMBA_ROOT_PREFIX=$M" '# amskit end' >> /etc/environment
 cat > /etc/profile.d/amskit.sh <<EOF
 # amskit (admin_setup.sh): lmp / mpirun freeze fix, one OpenMP thread for pw.x, kit location
@@ -70,14 +71,17 @@ grep -E '^(HWLOC_COMPONENTS|OMP_NUM_THREADS|AMSKIT|MAMBA_ROOT_PREFIX)=' /etc/env
 
 echo "== 3/7 kit + content -> $O"
 mkdir -p "$O"
-get "https://github.com/$REPO/archive/refs/heads/main.tar.gz" | tar xz --strip-components=1 -C "$O" || { echo "kit download failed: internet?"; exit 1; }
+get "https://github.com/$REPO/archive/refs/heads/main.tar.gz" | tar xz --no-same-owner --strip-components=1 -C "$O" || { echo "kit download failed: internet?"; exit 1; }
 if [ ! -d "$O/content/slides" ]; then
   T=$(mktemp -d)
   for p in aa ab ac ad ae af; do get "https://github.com/$REPO/releases/download/content/content.tar.enc.$p" > "$T/$p" 2>/dev/null || { rm -f "$T/$p"; break; }; done
-  for try in 1 2 3; do
-    read -r -s -p "   content password: " PW </dev/tty; echo
-    cat "$T"/a? | openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PW" 2>/dev/null | tar x -C "$O" 2>/dev/null && { echo "   content unpacked"; break; }
-    echo "   wrong password"; done
+  n=$(ls "$T" | wc -l); echo "   downloaded $n parts, $(du -sh "$T" | cut -f1)"
+  if [ "$n" -gt 0 ]; then
+    for try in 1 2 3; do
+      PW=${AMSKIT_PW:-}; [ -z "$PW" ] && { read -r -s -p "   content password: " PW </dev/tty; echo; }
+      if cat "$T"/a? | openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PW" 2>/dev/null | tar x --no-same-owner -C "$O"; then echo "   content unpacked"; break; fi
+      echo "   wrong password (or broken download)"; unset AMSKIT_PW; done
+  else echo "   !! content download failed: copy it from the pen drive"; fi
   rm -rf "$T"
 else echo "   content already there"; fi
 chmod -R a+rX "$O"; chmod a+x "$O"/bin/* "$O"/*.sh
@@ -122,7 +126,7 @@ fi
 
 echo "== 7/7 check as a normal user"
 U=$(awk -F: '$3>=1000 && $3<60000 && $7 !~ /nologin|false/ {print $1; exit}' /etc/passwd)
-if [ -n "$U" ]; then echo "   (as $U)"; su - "$U" -c "env HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1 MAMBA_ROOT_PREFIX=$M AMSKIT=$O bash $O/tools.sh"; else bash "$O/tools.sh"; fi
+if [ -n "$U" ]; then echo "   (as $U)"; runuser -u "$U" -- bash -lc "env HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1 MAMBA_ROOT_PREFIX=$M AMSKIT=$O bash $O/tools.sh"; else bash "$O/tools.sh"; fi
 echo
 echo "Done. Log out of admin. In the exam account, open a terminal:  amscheck"
 echo "Files: $O/content (slides etc.), templates: cp -r $O/kit/lammps/cnt_gas ~/partB && cd ~/partB && bash run.sh 4"
