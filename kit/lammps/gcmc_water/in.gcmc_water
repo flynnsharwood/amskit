@@ -1,0 +1,74 @@
+# ============================================================================
+# May 2024 compre P2: GCMC water uptake at RH = 20 %, 300 K, 1.2 nm periodic box
+# Needs the MC package (the MST-lab PCs' lmp had it, 13 Dec). Safest: use amslmp instead of lmp (falls back to the
+# micromamba env after: bash ~/amskit/install.sh --tools). Copied from the tested MST kit.
+#
+# Run:   lmp -var RH 0.2 -in in.gcmc_water -log log_gcmc.lammps
+# Then:  python3 ~/amskit/kit/analysis/plot_thermo.py log_gcmc.lammps 1.0   (thermo_v_nwater.png)
+#        (N water vs step = question 1; the log's last lines give <N>, density, capacity = question 2)
+#
+# Chemical potential: the question writes mu - mu0 = kB T ln RH, ideal-gas vapour.
+# Equivalent and unit-safe: give fix gcmc the reservoir PRESSURE P = RH * P0 (P0 = 1017 Pa for
+# SPC/E at 300 K) with fugacity coefficient 1.  Do NOT pass "mu = kT ln RH = -0.96 kcal/mol":
+# LAMMPS's mu is the absolute ideal-gas chemical potential (includes the de Broglie term);
+# at RH = 0.2 the absolute value is -12.60 kcal/mol (see README).
+# ============================================================================
+units           real
+atom_style      full
+boundary        p p p
+variable        T    equal 300.0
+variable        P0   equal 1017.0/101325.0          # atm
+variable        Pres equal ${RH}*${P0}               # reservoir pressure, atm
+variable        L    equal 12.0                      # 1.2 nm
+
+region          box block 0 ${L} 0 ${L} 0 ${L}
+create_box      2 box bond/types 1 angle/types 1 &
+                extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
+mass            1 15.9994
+mass            2 1.008
+molecule        h2o H2O.mol
+create_atoms    0 random 4 34564 NULL mol h2o 25367 overlap 1.5 maxtry 500   # a few seed molecules
+
+# SPC/E water
+pair_style      lj/cut/coul/long 5.9                 # < half the 12 A box
+pair_coeff      1 1 0.15535 3.166
+pair_coeff      * 2 0.0 1.0
+pair_modify     shift yes
+kspace_style    ewald 1.0e-4
+kspace_modify   gewald 0.3                           # fixed: the box can become empty (no charges)
+bond_style      harmonic
+bond_coeff      1 1000.0 1.0
+angle_style     harmonic
+angle_coeff     1 100.0 109.47
+special_bonds   lj/coul 0.0 0.0 0.0
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+group           water type 1 2
+velocity        all create ${T} 54654 mom yes rot yes
+# Langevin, not fix nvt: with a changing number of molecules Nose-Hoover either crashed (empty box) or held a filled box at ~25 K
+fix             lang water langevin ${T} ${T} 100.0 48271
+fix             nve water nve
+fix             wshake water shake 0.0001 50 0 b 1 a 1 mol h2o
+compute_modify  thermo_temp dynamic/dof yes          # N changes: let T use the current dof
+
+# GCMC: every 100 steps, 100 insert/delete attempts (MC moves must be 0 with shake; MD moves the molecules)
+fix             mc water gcmc 100 100 0 0 29494 ${T} 0.0 0.5 mol h2o &
+                pressure ${Pres} fugacity_coeff 1.0 full_energy shake wshake &
+                tfac_insert $(5.0/3.0) group water
+
+variable        nwater   equal count(water)/3
+variable        rho      equal v_nwater*18.015/6.02214e23/(vol*1e-24)       # g/cm^3
+variable        cap      equal v_nwater/(vol*1e-3)                           # molecules per nm^3
+variable        iacc     equal f_mc[4]/(f_mc[3]+1e-10)                       # insertion acceptance
+variable        dacc     equal f_mc[6]/(f_mc[5]+1e-10)                       # deletion acceptance
+thermo_style    custom step temp pe v_nwater v_rho v_iacc v_dacc
+thermo          1000
+timestep        1.0
+fix             avg all ave/time 100 1 100 v_nwater v_rho file nwater_vs_step.dat
+
+fix             nav all ave/time 100 1 100 v_nwater v_rho v_cap ave running start 20100   # running mean, first 20000 steps left out
+run             100000                                # one run: 20000 equilibration + 80000 production
+# Do not split this into two run commands: starting a run with an empty box crashes ("Non-numeric atom coords").
+print           "RESULT RH = ${RH}: <N_water> = $(f_nav[1]) ; density = $(f_nav[2]) g/cm^3 ; capacity = $(f_nav[3]) molecules/nm^3 = $(f_nav[2]*1000) kg/m^3"
+print           "Ideal-gas check: N = P V / kT = $(v_Pres*101325*(v_L*1e-10)^3/(1.380649e-23*v_T)) molecules"

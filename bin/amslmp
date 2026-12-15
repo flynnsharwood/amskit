@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# LAMMPS with what AMS needs (MOLECULE, KSPACE, RIGID shake, MC gcmc): the system lmp if it has them, else micromamba env 'lammps'.
+#   amslmp -in in.x              serial, like lmp
+#   amslmp -np 4 -in in.x        parallel, with the mpirun that MATCHES that lmp (system mpirun + conda lmp = MPI_Init error)
+#   amslmp --which               print which lmp would be used
+export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1
+E="${MAMBA_ROOT_PREFIX:-$HOME/micromamba}/envs/lammps/bin"
+if command -v lmp >/dev/null && h=$(timeout 10 lmp -h </dev/null 2>/dev/null) && grep -qw shake <<<"$h" && grep -qw "coul/long" <<<"$h"; then L=$(command -v lmp); M=$(command -v mpirun)
+elif [ -x "$E/lmp" ]; then L="$E/lmp"; M=""; [ -x "$E/mpirun" ] && M="$E/mpirun"; [ -z "$M" ] && [ -x "$E/mpiexec" ] && M="$E/mpiexec"
+elif command -v lmp >/dev/null; then echo "amslmp: system lmp lacks shake or coul/long; using it anyway" >&2; L=$(command -v lmp); M=$(command -v mpirun)
+else echo "amslmp: no LAMMPS. Run: bash ~/amskit/install.sh --tools" >&2; exit 127; fi
+[ "${1:-}" = --which ] && { echo "lmp: $L"; echo "mpirun: ${M:-none (serial only)}"; exit 0; }
+if [ "${1:-}" = -np ]; then NP=$2; shift 2
+  if [ -n "$M" ] && [ "$NP" -gt 1 ]; then exec "$M" -np "$NP" "$L" "$@"; else echo "amslmp: no matching mpirun, running serial" >&2; exec "$L" "$@"; fi
+fi
+exec "$L" "$@"

@@ -1,0 +1,44 @@
+# Frozen (4,4) CNT in an O2/N2 mixture, 298 K, NVT (Dec 2023 Part B type). Run: lmp -in in.cnt_gas  (or mpirun -np 4 lmp -in ...)
+# Types from xyz2lammps.py (order of first appearance in system.xyz): 1=C 2=O 3=N ; bond types 1=O-O 2=N-N
+# CHECK the "atom types" line xyz2lammps printed before trusting pair_coeff below.
+units           real                        # A, fs, kcal/mol, K, atm
+atom_style      full
+boundary        p p p
+read_data       system.data
+
+pair_style      lj/cut 12.0                 # cut-off < half the smallest box length
+pair_modify     mix arithmetic shift yes    # Lorentz-Berthelot: sigma_ij=(si+sj)/2, eps_ij=sqrt(ei ej)
+pair_coeff      1 1 0.0700 3.550            # C  (eps kcal/mol, sigma A)   OPLS aromatic C; use the question's numbers
+pair_coeff      2 2 0.1200 3.000            # O (O2)
+pair_coeff      3 3 0.0700 3.310            # N (N2)
+bond_style      harmonic                    # E = K (r - r0)^2  ->  K = kb/2
+bond_coeff      1 847.0  1.208              # O=O  kb 11.77 N/cm = 1694 kcal/mol/A2 -> K 847
+bond_coeff      2 1651.6 1.098              # N#N  kb 22.95 N/cm -> K 1651.6
+
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+group           cnt type 1
+group           gas subtract all cnt
+neigh_modify    exclude group cnt cnt       # frozen tube: skip C-C pairs (no C-C bonds in the data file)
+
+thermo_style    custom step temp pe ke etotal press
+thermo          500
+minimize        1.0e-4 1.0e-6 1000 10000
+reset_timestep  0
+
+velocity        gas create 298.0 4928459 dist gaussian mom yes
+timestep        1.0                         # fs
+fix             nvt1 gas nvt temp 298.0 298.0 100.0     # Nose-Hoover on the gas only -> CNT never moves
+compute         tgas gas temp
+thermo_modify   temp tgas                   # report the gas temperature, not diluted by frozen C
+dump            d1 all custom 1000 traj.lammpstrj id mol type x y z
+run             20000                       # equilibration 20 ps
+
+# (no reset_timestep here: LAMMPS refuses it while a dump is active)
+compute         rdf all rdf 150 1 2 1 3     # g(r): C-O and C-N, r up to the pair cut-off
+fix             rdfo all ave/time 100 100 10000 c_rdf[*] file rdf.dat mode vector
+compute         msd gas msd
+fix             msdo all ave/time 100 1 100 c_msd[4] file msd.dat
+run             30000                       # production 30 ps
+write_data      final.data
+print           "DONE"

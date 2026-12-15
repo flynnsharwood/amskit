@@ -1,0 +1,20 @@
+# Packmol: frozen CNT (axis = z through 0,0) + O2/N2 gas around it. Run: packmol < packmol.inp
+# Box given to LAMMPS: x,y -25..25, z 0..LZ (LZ = CNT length printed by build_cnt.py, so the tube is infinite).
+# Pack 1-2 A inside the box faces so periodic images do not overlap.
+tolerance 2.0
+filetype xyz
+output system.xyz
+structure cnt.xyz
+  number 1
+  fixed 0. 0. 0. 0. 0. 0.
+end structure
+structure o2.xyz
+  number 21
+  inside box -23. -23. 1. 23. 23. 48.
+  outside cylinder 0. 0. -5. 0. 0. 1. 4.5 60.
+end structure
+structure n2.xyz
+  number 79
+  inside box -23. -23. 1. 23. 23. 48.
+  outside cylinder 0. 0. -5. 0. 0. 1. 4.5 60.
+end structure

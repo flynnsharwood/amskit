@@ -1,0 +1,8 @@
+# 267 SPC/E waters in a 20 A box (0.997 g/cm3). 30 A box: 900, 40 A: 2133. Pack 1 A inside the faces.
+tolerance 2.0
+filetype xyz
+output system.xyz
+structure h2o.xyz
+  number 267
+  inside box 1. 1. 1. 19. 19. 19.
+end structure
