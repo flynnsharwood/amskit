@@ -4,9 +4,9 @@
 #   amslmp -np 4 -in in.x        parallel, with the mpirun that MATCHES that lmp (system mpirun + conda lmp = MPI_Init error)
 #   amslmp --which               print which lmp would be used
 export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1
-E="${MAMBA_ROOT_PREFIX:-$HOME/micromamba}/envs/lammps/bin"
+E=""; for r in "${MAMBA_ROOT_PREFIX:-}" "$HOME/micromamba" /opt/amskit/mamba; do [ -n "$r" ] && [ -x "$r/envs/lammps/bin/lmp" ] && { E="$r/envs/lammps/bin"; break; }; done
 if command -v lmp >/dev/null && h=$(timeout 10 lmp -h </dev/null 2>/dev/null) && grep -qw shake <<<"$h" && grep -qw "coul/long" <<<"$h"; then L=$(command -v lmp); M=$(command -v mpirun)
-elif [ -x "$E/lmp" ]; then L="$E/lmp"; M=""; [ -x "$E/mpirun" ] && M="$E/mpirun"; [ -z "$M" ] && [ -x "$E/mpiexec" ] && M="$E/mpiexec"
+elif [ -n "$E" ]; then L="$E/lmp"; M=""; [ -x "$E/mpirun" ] && M="$E/mpirun"; [ -z "$M" ] && [ -x "$E/mpiexec" ] && M="$E/mpiexec"
 elif command -v lmp >/dev/null; then echo "amslmp: system lmp lacks shake or coul/long; using it anyway" >&2; L=$(command -v lmp); M=$(command -v mpirun)
 else echo "amslmp: no LAMMPS. Run: bash ~/amskit/install.sh --tools" >&2; exit 127; fi
 [ "${1:-}" = --which ] && { echo "lmp: $L"; echo "mpirun: ${M:-none (serial only)}"; exit 0; }

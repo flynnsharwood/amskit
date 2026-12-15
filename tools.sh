@@ -2,9 +2,9 @@
 # What can this PC run? Each program is really started, with a time limit, so this cannot hang. About 20 s.
 export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1 PATH="$HOME/amskit/bin:$HOME/.local/bin:$PATH" MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$HOME/micromamba}"
 K="$(cd "$(dirname "$0")" && pwd)"; row() { printf '%-14s %s\n' "$1" "$2"; }
-envbin() { [ -x "$MAMBA_ROOT_PREFIX/envs/$1/bin/$2" ] && echo "$MAMBA_ROOT_PREFIX/envs/$1/bin/$2"; }
+envbin() { for r in "$MAMBA_ROOT_PREFIX" /opt/amskit/mamba; do [ -x "$r/envs/$1/bin/$2" ] && { echo "$r/envs/$1/bin/$2"; return 0; }; done; return 1; }
 where() { command -v "$1" 2>/dev/null || envbin "$2" "$1"; }
-row "HWLOC fix" "$(grep -q 'HWLOC_COMPONENTS=-gl' "$HOME/.bashrc" 2>/dev/null && echo "OK   in ~/.bashrc" || echo "NOT in ~/.bashrc (run install.sh or fix.sh); set for this script only")"
+row "HWLOC fix" "$(grep -qs 'HWLOC_COMPONENTS=-gl' /etc/environment && echo "OK   system-wide (/etc/environment)" || { grep -qs 'HWLOC_COMPONENTS=-gl' "$HOME/.bashrc" && echo "OK   in ~/.bashrc"; } || echo "NOT in ~/.bashrc (run install.sh or fix.sh); set for this script only")"
 T=$(mktemp -d); cd "$T" || exit 1
 # LAMMPS: real 100-step LJ run + packages
 L=$(where lmp lammps)
