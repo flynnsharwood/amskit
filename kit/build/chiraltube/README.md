@@ -24,4 +24,5 @@ It is a standalone script, not an Avogadro extension: build the xyz here, then F
 Output: tube axis = z. The trailing "supercell" box (2r x 2r x L) is NOT a simulation box (no room for gas): make your own box.
 Check where the tube axis is before writing the packmol `outside cylinder` line:
     awk 'NR>2{x+=$2;y+=$3;n++} END{print "axis at", x/n, y/n}' cnt.xyz
+Tested 16 Dec: (4,4) -r19 -> 320 C, r 2.713 A (d 5.43), axis at x=y=0, z 0 to 47.97 (period 49.2), C-C 1.40-1.42 A, 304 atoms with 3 neighbours + 16 open-end atoms with 2. Same tube as build_cnt.py, so the cnt_gas template (box -23..23) fits it.
 Fallback (tested): `python3 $AMSKIT/kit/build/build_cnt.py 4 4 49 cnt.xyz` (320 C, d 5.424 A).
