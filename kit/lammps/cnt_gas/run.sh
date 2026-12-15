@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build + run the CNT/gas example from scratch. Edit the numbers here, the packmol counts, and pair_coeff in in.cnt_gas.
 # Usage: bash run.sh [np]      (np = MPI ranks, default 4; max = number of cores)
-set -e; export HWLOC_COMPONENTS=-gl PATH="$(cd "$(dirname "$0")/../../../bin" && pwd):$PATH"
-B="$(cd "$(dirname "$0")/../../build" && pwd)"; A="$(cd "$(dirname "$0")/../../analysis" && pwd)"
+set -e; export HWLOC_COMPONENTS=-gl KIT="${AMSKIT:-$HOME/amskit}"; [ -d "$(dirname "$0")/../../build" ] && KIT="$(cd "$(dirname "$0")/../../.." && pwd)"; PATH="$KIT/bin:$PATH"
+B="$KIT/kit/build"; A="$KIT/kit/analysis"
 NP=${1:-4}
 python3 "$B/build_cnt.py" 4 4 49 cnt.xyz            # (n,m) length_A  -> length 49.19 = 20 x 2.4595
 python3 "$B/make_molecule.py" O2 o2.xyz
