@@ -1,0 +1,8 @@
+#!/bin/sh
+# amskit: ChiralTube (BSD-3, github.com/Chema-dac/chiraltube, de Albornoz-Caratozzolo & Cervantes-Sodi, Nanoscale Adv. 2023)
+# Usage:  chiraltube CELL.in OUT.xyz -indexn4m4 -r19      (graphene cell: $AMSKIT/kit/build/chiraltube/graphene_a2.46.in)
+#         chiraltube -h                                   (all options; see kit/build/chiraltube/README.md)
+for d in "${AMSKIT:-}" "$HOME/amskit" /opt/amskit; do
+  [ -n "$d" ] && [ -f "$d/kit/build/chiraltube/chiraltube.py" ] && exec python3 "$d/kit/build/chiraltube/chiraltube.py" "$@"
+done
+echo "chiraltube.py not found (looked in \$AMSKIT, ~/amskit, /opt/amskit)" >&2; exit 1

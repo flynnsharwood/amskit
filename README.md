@@ -38,7 +38,7 @@ Fallback without the shortlink: `https://github.com/flynnsharwood/amskit` → Co
 | `content/own_files/` | your assignment 2 (LAMMPS water + decane: input, packmol, VMD scripts, gr_code.py, plot_thermo.py) and assignment 1 (QE CNT + H2) |
 | `content/my_notes/` | your notes |
 | `content/study_pdfs/` | Claude-made study files (overview, post-midsem notes, PYQ solutions, **005 exam skeletons**, recall bank, formula sheet). Not "own handwritten notes": use in Part B only if the IC allows it |
-| `kit/build/` | `build_cnt.py n m L` (CNT xyz, numpy only), `make_molecule.py O2/N2/CO2/H2O/CH4/Ar`, `xyz2lammps.py` (packed xyz → data file with bonds, angles, molecule IDs, charges; replaces VMD TopoTools) |
+| `kit/build/` | `build_cnt.py n m L` (CNT xyz, numpy only), `make_molecule.py O2/N2/CO2/H2O/CH4/Ar`, `xyz2lammps.py` (packed xyz → data file with bonds, angles, molecule IDs, charges; replaces VMD TopoTools); `chiraltube/` = ChiralTube (any (n,m) CNT, plain python3; command `chiraltube CELL.in out.xyz -indexn4m4 -r19`, parameters explained in its README; not an Avogadro extension: open the xyz in Avogadro with File > Open) |
 | `kit/lammps/cnt_gas/` | frozen (4,4) CNT in O2/N2 21:79, 298 K NVT, g(r) C-O / C-N, MSD (Dec 2023 Part B type). `bash run.sh` = build + pack + data + run + plots, ~30 s |
 | `kit/lammps/water_spce/` | SPC/E water, SHAKE + PPPM, NVT → NPT: density 0.99-1.00, O-O peak 2.75 Å, D 2-3e-5 cm²/s (noisy in 10 ps). ~10-20 s |
 | `kit/lammps/lj_argon/` | LJ argon (reduced units), no data file: g(r) peak 1.09 σ, D 0.032 σ²/τ. ~10 s |
