@@ -3,7 +3,14 @@
 # Needs the MC package (the MST-lab PCs' lmp had it, 13 Dec). Safest: use amslmp instead of lmp (falls back to the
 # micromamba env after: bash ~/amskit/install.sh --tools). Copied from the tested MST kit.
 #
-# Run:   lmp -var RH 0.2 -in in.gcmc_water -log log_gcmc.lammps
+# Run:   amslmp -var RH 0.2 -in in.gcmc_water -log log_gcmc.lammps                  (empty start = ADSORPTION branch)
+#        amslmp -var RH 0.2 -var start full -in in.gcmc_water -log log_full.lammps (liquid-filled start = DESORPTION branch)
+# Expect at low RH from the empty start: <N> ~ 0. That is RIGHT, not a failed run: the ideal-gas estimate printed at the
+# end is N = PV/kT ~ 1e-4 molecules for a 1.2 nm box at RH 0.2, and an empty box this small cannot nucleate liquid in
+# 100 ps. The full start shows whether a filled box stays filled (metastable) or empties at that RH: compare the two
+# branches (hysteresis). Write that sentence in the answer, with both numbers.
+# Tested 15 Dec (100 ps): empty start RH 0.2 / 1 / 10 -> <N> ~ 0; RH 100 -> 62. Full start RH 1.0 -> 53 (0.92 g/cm3, stays
+# liquid), RH 0.2 -> 5.7 (empties during the run): adsorption and desorption branches differ = hysteresis.
 # Then:  python3 ~/amskit/kit/analysis/plot_thermo.py log_gcmc.lammps 1.0   (thermo_v_nwater.png)
 #        (N water vs step = question 1; the log's last lines give <N>, density, capacity = question 2)
 #
@@ -11,7 +18,7 @@
 # Equivalent and unit-safe: give fix gcmc the reservoir PRESSURE P = RH * P0 (P0 = 1017 Pa for
 # SPC/E at 300 K) with fugacity coefficient 1.  Do NOT pass "mu = kT ln RH = -0.96 kcal/mol":
 # LAMMPS's mu is the absolute ideal-gas chemical potential (includes the de Broglie term);
-# at RH = 0.2 the absolute value is -12.60 kcal/mol (see README).
+# (the absolute mu also contains -kT ln(Lambda^3 ...) terms; LAMMPS computes it from the pressure for you).
 # ============================================================================
 units           real
 atom_style      full
@@ -27,7 +34,9 @@ create_box      2 box bond/types 1 angle/types 1 &
 mass            1 15.9994
 mass            2 1.008
 molecule        h2o H2O.mol
-create_atoms    0 random 4 34564 NULL mol h2o 25367 overlap 1.5 maxtry 500   # a few seed molecules
+variable        start index empty                    # empty | full
+if "${start} == full" then "variable nseed equal 57" else "variable nseed equal 4"   # 57 = liquid water in 1728 A^3
+create_atoms    0 random ${nseed} 34564 NULL mol h2o 25367 overlap 1.5 maxtry 2000
 
 # SPC/E water
 pair_style      lj/cut/coul/long 5.9                 # < half the 12 A box
@@ -45,6 +54,8 @@ neighbor        2.0 bin
 neigh_modify    every 1 delay 0 check yes
 
 group           water type 1 2
+# full start: random insertion leaves overlaps (PE ~ +4000 kcal/mol): relax first, else the hot box just evaporates
+if "${start} == full" then "thermo 100" "minimize 1.0e-4 1.0e-6 2000 20000" "reset_timestep 0"
 velocity        all create ${T} 54654 mom yes rot yes
 # Langevin, not fix nvt: with a changing number of molecules Nose-Hoover either crashed (empty box) or held a filled box at ~25 K
 fix             lang water langevin ${T} ${T} 100.0 48271
@@ -70,5 +81,5 @@ fix             avg all ave/time 100 1 100 v_nwater v_rho file nwater_vs_step.da
 fix             nav all ave/time 100 1 100 v_nwater v_rho v_cap ave running start 20100   # running mean, first 20000 steps left out
 run             100000                                # one run: 20000 equilibration + 80000 production
 # Do not split this into two run commands: starting a run with an empty box crashes ("Non-numeric atom coords").
-print           "RESULT RH = ${RH}: <N_water> = $(f_nav[1]) ; density = $(f_nav[2]) g/cm^3 ; capacity = $(f_nav[3]) molecules/nm^3 = $(f_nav[2]*1000) kg/m^3"
+print           "RESULT RH = ${RH}, start ${start} (seeded $(v_nseed) tried): <N_water> = $(f_nav[1]) ; density = $(f_nav[2]) g/cm^3 ; capacity = $(f_nav[3]) molecules/nm^3 = $(f_nav[2]*1000) kg/m^3"
 print           "Ideal-gas check: N = P V / kT = $(v_Pres*101325*(v_L*1e-10)^3/(1.380649e-23*v_T)) molecules"

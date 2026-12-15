@@ -1,5 +1,5 @@
 # Liquid argon, LJ reduced units: rho* = 0.8442, T* = 0.72 (=86 K). eps/kB 119.8 K, sigma 3.405 A, tau 2.16 ps.
-# No data file needed: lattice + create_atoms. g(r) + MSD -> D. Run: lmp -in in.lj_argon
+# No data file needed: lattice + create_atoms. g(r) + MSD -> D. Run: amslmp -np 4 -in in.lj_argon
 units           lj
 atom_style      atomic
 lattice         fcc 0.8442
@@ -17,7 +17,7 @@ thermo_style    custom step temp pe ke etotal press
 thermo          500
 run             5000                           # equilibrate
 compute         rdf all rdf 100
-fix             rdfo all ave/time 100 10 1000 c_rdf[*] file rdf.dat mode vector
+fix             rdfo all ave/time 100 1 100 c_rdf[*] file rdf.dat mode vector ave running
 compute         msd all msd
 fix             msdo all ave/time 50 1 50 c_msd[4] file msd.dat
 run             10000

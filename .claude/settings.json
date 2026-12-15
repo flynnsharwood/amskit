@@ -1,0 +1,6 @@
+{
+  "env": {
+    "HWLOC_COMPONENTS": "-gl",
+    "OMP_NUM_THREADS": "1"
+  }
+}

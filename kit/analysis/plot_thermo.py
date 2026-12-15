@@ -5,7 +5,9 @@ All thermo blocks (minimize, runs) are joined; blocks whose Step restarts at 0 a
 Time axis: step x timestep (fs) -> ps. Minimisation block drawn grey (its 'time' is iterations, not real)."""
 import sys, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
-path = sys.argv[1]; dt = float(sys.argv[2]) if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else 1.0
+path = sys.argv[1]
+LJ = any(l.split()[:2] == ["units", "lj"] for l in open(path, errors="ignore"))   # reduced units?
+dt = float(sys.argv[2]) if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else 1.0
 blocks, cur, head, ismin, nextmin = [], None, None, False, False
 for line in open(path, errors="ignore"):
     s = line.split()
@@ -31,13 +33,15 @@ for h, d, m in blocks:
     if rows and st[0] <= rows[-1][0]: st = st - st[0] + rows[-1][0]
     for k, r in enumerate(d):
         rows.append((st[k], m, {c: r[h.index(c)] for c in h if c in cols}))
-t = np.array([r[0] for r in rows]) * dt / 1000.0
+t = np.array([r[0] for r in rows]) * dt / (1.0 if LJ else 1000.0)   # lj: tau ; real: fs -> ps
+TU = "tau" if LJ else "ps"
+if LJ: UNIT = {k: v for k, v in {"Temp": "T* = kT/eps", "PotEng": "eps", "KinEng": "eps", "TotEng": "eps", "E_pair": "eps", "Press": "eps/sigma^3", "Volume": "sigma^3", "Density": "sigma^-3"}.items()}
 ism = np.array([r[1] for r in rows])
 with open("thermo.csv", "w") as f:
     f.write("time_ps," + ",".join(cols) + "\n")
     for ti, r in zip(t, rows): f.write(f"{ti:.4f}," + ",".join(str(r[2].get(c, "")) for c in cols) + "\n")
 md = ~ism; half = np.where(md)[0]; half = half[len(half)//2:] if len(half) else np.arange(len(t)//2, len(t))
-print(f"{len(blocks)} thermo blocks, {len(rows)} rows; averages over the last half of the MD ({t[half[0]]:.2f}-{t[-1]:.2f} ps):")
+print(f"{len(blocks)} thermo blocks, {len(rows)} rows; averages over the last half of the MD ({t[half[0]]:.2f}-{t[-1]:.2f} {TU}){" [LJ reduced units]" if LJ else ""}:")
 for c in cols:
     y = np.array([r[2].get(c, np.nan) for r in rows], float)
     print(f"  {c:10s} {np.nanmean(y[half]):12.4f} +/- {np.nanstd(y[half]):.4f} {UNIT.get(c,'')}")
@@ -45,6 +49,6 @@ for c in cols:
     if ism.any(): plt.plot(t[ism], y[ism], color="0.6", lw=1, label="minimisation")
     plt.plot(t[md], y[md], lw=1, label="MD")
     plt.axhline(np.nanmean(y[half]), ls="--", color="k", lw=0.8, label="mean, last half")
-    plt.xlabel("time (ps)"); plt.ylabel(f"{c} ({UNIT.get(c,'LAMMPS units')})"); plt.legend(fontsize=8); plt.tight_layout()
+    plt.xlabel(f"time ({TU})"); plt.ylabel(f"{c} ({UNIT.get(c,'LAMMPS units')})"); plt.legend(fontsize=8); plt.tight_layout()
     plt.savefig(f"thermo_{c}.png", dpi=150); plt.close()
 print("wrote thermo.csv and thermo_<column>.png")

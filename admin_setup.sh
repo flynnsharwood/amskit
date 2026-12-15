@@ -33,6 +33,7 @@ if has --undo; then
   sed -i '/^# amskit begin$/,/^# amskit end$/d' /etc/environment; rm -f /etc/profile.d/amskit.sh; sed -i '/# amskit$/d' /etc/bash.bashrc
   for c in amslmp amscheck vmdsw vmd packmol pw.x; do f=/usr/local/bin/$c
     { [ -L "$f" ] && readlink "$f" | grep -q "^$O"; } || grep -qs amskit "$f" && rm -f "$f"; done
+  [ -f /etc/claude-code/.amskit ] && rm -f /etc/claude-code/managed-settings.json /etc/claude-code/.amskit
   [ -f /usr/local/bin/claude.amskit ] && rm -f /usr/local/bin/claude /usr/local/bin/claude.amskit
   rm -rf "$O"; echo "removed /opt/amskit, /etc/profile.d/amskit.sh, amskit lines in /etc/environment, links in /usr/local/bin."
   echo "apt packages were left installed (harmless). Remove ~/.claude* in the user accounts yourself if Claude Code was used."
@@ -66,7 +67,7 @@ cat > /etc/profile.d/amskit.sh <<EOF
 # amskit (admin_setup.sh): lmp / mpirun freeze fix, one OpenMP thread for pw.x, kit location
 export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1 AMSKIT=$O MAMBA_ROOT_PREFIX=$M
 EOF
-grep -q 'profile.d/amskit.sh' /etc/bash.bashrc 2>/dev/null || echo '[ -r /etc/profile.d/amskit.sh ] && . /etc/profile.d/amskit.sh  # amskit' >> /etc/bash.bashrc
+grep -q 'profile.d/amskit.sh' /etc/bash.bashrc 2>/dev/null || sed -i '1i [ -r /etc/profile.d/amskit.sh ] \&\& . /etc/profile.d/amskit.sh  # amskit' /etc/bash.bashrc 2>/dev/null || echo '[ -r /etc/profile.d/amskit.sh ] && . /etc/profile.d/amskit.sh  # amskit' >> /etc/bash.bashrc
 grep -E '^(HWLOC_COMPONENTS|OMP_NUM_THREADS|AMSKIT|MAMBA_ROOT_PREFIX)=' /etc/environment | sed 's/^/   /'
 
 echo "== 3/7 kit + content -> $O"
@@ -114,6 +115,12 @@ for c in "vmd vmd" "packmol lammps" "pw.x qe"; do set -- $c
   command -v "$1" >/dev/null || { [ -x "$M/envs/$2/bin/$1" ] && ln -sf "$M/envs/$2/bin/$1" "/usr/local/bin/$1" && echo "   linked $1 from env $2"; }
 done
 
+# Claude Code's Bash tool does not read ~/.bashrc and may start before /etc/environment applies: give it the env directly
+mkdir -p /etc/claude-code
+if [ ! -f /etc/claude-code/managed-settings.json ]; then
+  printf '{\n  "env": {"HWLOC_COMPONENTS": "-gl", "OMP_NUM_THREADS": "1", "AMSKIT": "%s", "MAMBA_ROOT_PREFIX": "%s"}\n}\n' "$O" "$M" > /etc/claude-code/managed-settings.json
+  touch /etc/claude-code/.amskit; echo "   /etc/claude-code/managed-settings.json (env for Claude Code, all users)"
+fi
 echo "== 6/7 snap apps may read pen drives"
 if command -v snap >/dev/null; then for s in libreoffice firefox; do snap list "$s" >/dev/null 2>&1 && snap connect "$s:removable-media" 2>/dev/null && echo "   $s: removable-media connected"; done; fi
 

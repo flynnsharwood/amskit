@@ -1,4 +1,4 @@
-# Flexible fallback when this lmp has no RIGID package: lmp -var rigid 0 -in in.water (0.5 fs steps)
+# Flexible fallback when this lmp has no RIGID package: amslmp -var rigid 0 -in in.water (0.5 fs steps)
 # SPC/E water, rigid (SHAKE), PPPM, NVT then NPT 1 atm. Types (xyz2lammps): 1=O 2=H; bond 1=H-O; angle 1=H-O-H
 variable        rigid index 1
 units           real
@@ -20,16 +20,16 @@ thermo          200
 minimize        1.0e-4 1.0e-6 500 5000
 reset_timestep  0
 velocity        all create 298.0 12345 dist gaussian mom yes rot yes
-if "${rigid} == 1" then "fix rigid all shake 1.0e-4 20 0 b 1 a 1" "timestep 2.0" else "timestep 0.5" "variable nsc equal 4"
+if "${rigid} == 1" then "fix rigid all shake 1.0e-4 20 0 b 1 a 1" "timestep 2.0" "variable nsc equal 1" else "timestep 0.5" "variable nsc equal 4"
 fix             t all nvt temp 298.0 298.0 200.0
-run             2500                          # 5 ps NVT
+run             $(2500*v_nsc)                          # 5 ps NVT
 unfix           t
 fix             p all npt temp 298.0 298.0 200.0 iso 1.0 1.0 2000.0
 dump            d1 all custom 500 traj.lammpstrj id mol type x y z
 compute         rdf all rdf 100 1 1 1 2       # O-O and O-H
-fix             rdfo all ave/time 50 40 2000 c_rdf[*] file rdf.dat mode vector
+fix             rdfo all ave/time 100 1 100 c_rdf[*] file rdf.dat mode vector ave running   # last block = average of the whole production
 compute         msd all msd com yes
 fix             msdo all ave/time 50 1 50 c_msd[4] file msd.dat
-run             5000                          # 10 ps NPT
+run             $(5000*v_nsc)                          # 10 ps NPT
 write_data      final.data
 print           "DONE"

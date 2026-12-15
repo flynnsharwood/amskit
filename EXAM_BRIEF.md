@@ -3,6 +3,13 @@
 You are helping a student in a timed exam (Part B is about 60 % of the paper; plan for roughly 60-90 min). Speed and
 correctness matter more than elegance. Every answer the student submits must be something they can explain.
 
+## FIRST: your Bash tool and the freeze fix
+Your Bash tool runs non-interactive shells and does NOT read ~/.bashrc. Before any `lmp`, `mpirun` or `pw.x`, run
+`echo $HWLOC_COMPONENTS`. If it is not `-gl` (the kit's .claude/settings.json or /etc/claude-code/managed-settings.json
+should set it), put `export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1;` in front of every command, or use only `amslmp`,
+`run.sh` and `run_qe.sh` (they set it themselves). Kit location: `$AMSKIT`, else `~/amskit`, else `/opt/amskit`.
+Start Claude in a working folder that holds the kit settings: `cp -r ~/amskit/.claude ~/partB/` (or from /opt/amskit).
+
 ## Machine
 Lab PC (seen 13 Dec for another course): Ubuntu 26.04, i7-12700 (12 cores / 20 threads), 14 GB RAM, Intel GPU only.
 System `lmp` (Ubuntu package) and `mpirun` (Open MPI) exist; `packmol`, `vmd`, python3 + numpy + matplotlib were present.
@@ -15,7 +22,12 @@ matching mpirun. Max ranks = physical cores; 4 is plenty. Run `bash ~/amskit/too
 - `kit/build/`: build_cnt.py, make_molecule.py, xyz2lammps.py (Packmol xyz → data file, atom_style full; prints the type
   numbering: atom types are numbered in ORDER OF FIRST APPEARANCE in the xyz, so check before writing pair_coeff).
 - `kit/lammps/{cnt_gas,water_spce,lj_argon,gcmc_water}`: copy a folder, edit, `bash run.sh 4`.
-- `kit/analysis/`: plot_thermo.py, plot_rdf.py, plot_msd.py (PNG with units + printed numbers).
+- `kit/analysis/`: plot_thermo.py, plot_rdf.py, plot_msd.py (PNG with units + printed numbers; `units lj` is detected
+  in the log by plot_thermo.py, pass `--lj` to plot_rdf.py / plot_msd.py).
+- Expected warning in cnt_gas: `Temperature for thermo pressure is not for group all` (thermo_modify temp tgas with a
+  frozen CNT). Explain it, do not 'fix' it.
+- GCMC with an empty start giving <N> ~ 0 at low RH is physical (ideal-gas N ~ 1e-4); run `-var start full` for the
+  desorption branch and compare.
 - `kit/mc/mc_examples.py`, `kit/qe/` (pw.x relax, pseudopotentials included, run_qe.sh).
 - `content/slides/` (class slides: cite slide deck + page for any formula/parameter you use), `content/example_files/`,
   `content/own_files/` (the student's assignment 2 LAMMPS water + n-decane and assignment 1 QE CNT + H2),

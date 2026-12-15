@@ -37,10 +37,10 @@ def metro():
 
 def table():
     values = np.array([0, 1, 2, 3, 4, 5]); p = np.array([0.10, 0.15, 0.25, 0.25, 0.15, 0.10])  # edit: must sum to 1
-    p = p/p.sum(); cum = np.cumsum(p); lo = np.r_[0, cum[:-1]]
+    p = p/p.sum(); c = np.rint(np.cumsum(p)*100).astype(int); lo = np.r_[0, c[:-1]]   # integer bounds: no 30.000000000000004
     print("value  p     cumulative  random numbers (00-99)")
-    for v, pi_, c, l in zip(values, p, cum, lo): print(f"{v:5d} {pi_:.2f}  {c:.2f}        {int(round(l*100)):02d}-{int(round(c*100))-1:02d}")
-    r = rng.integers(0, 100, 20); sim = values[np.searchsorted(cum*100, r, side="right")]
+    for v, pi_, ci, l in zip(values, p, c, lo): print(f"{v:5d} {pi_:.2f}  {ci/100:.2f}        {l:02d}-{ci-1:02d}")
+    r = rng.integers(0, 100, 20); sim = values[np.searchsorted(c, r, side="right")]
     print("20 random numbers:", r.tolist()); print("-> values        :", sim.tolist(), " mean", sim.mean(), " expected", (values*p).sum())
 
 def lj():

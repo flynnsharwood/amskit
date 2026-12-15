@@ -40,13 +40,13 @@ Fallback without the shortlink: `https://github.com/flynnsharwood/amskit` → Co
 | `content/study_pdfs/` | Claude-made study files (overview, post-midsem notes, PYQ solutions, **005 exam skeletons**, recall bank, formula sheet). Not "own handwritten notes": use in Part B only if the IC allows it |
 | `kit/build/` | `build_cnt.py n m L` (CNT xyz, numpy only), `make_molecule.py O2/N2/CO2/H2O/CH4/Ar`, `xyz2lammps.py` (packed xyz → data file with bonds, angles, molecule IDs, charges; replaces VMD TopoTools) |
 | `kit/lammps/cnt_gas/` | frozen (4,4) CNT in O2/N2 21:79, 298 K NVT, g(r) C-O / C-N, MSD (Dec 2023 Part B type). `bash run.sh` = build + pack + data + run + plots, ~30 s |
-| `kit/lammps/water_spce/` | SPC/E water, SHAKE + PPPM, NVT → NPT: density 1.00, O-O peak 2.75 Å, D 2.8e-5 cm²/s. ~20 s |
+| `kit/lammps/water_spce/` | SPC/E water, SHAKE + PPPM, NVT → NPT: density 0.99-1.00, O-O peak 2.75 Å, D 2-3e-5 cm²/s (noisy in 10 ps). ~10-20 s |
 | `kit/lammps/lj_argon/` | LJ argon (reduced units), no data file: g(r) peak 1.09 σ, D 0.032 σ²/τ. ~10 s |
-| `kit/lammps/gcmc_water/` | GCMC water uptake (μVT) in a 1.2 nm box: `amslmp -var RH 0.2 -in in.gcmc_water` |
+| `kit/lammps/gcmc_water/` | GCMC water uptake (μVT) in a 1.2 nm box: `amslmp -var RH 0.2 -in in.gcmc_water` (empty start: ⟨N⟩≈0, physical) and `-var start full` (desorption branch: RH 1.0 → 53 molecules, RH 0.2 empties) |
 | `kit/analysis/` | `plot_thermo.py log.lammps dt_fs` (every column vs ps + averages), `plot_rdf.py rdf.dat labels` (peak, coordination), `plot_msd.py msd.dat x dt_fs` (D in cm²/s) |
 | `kit/mc/mc_examples.py` | pi, sample-mean + importance sampling, Metropolis (step size vs acceptance), probability table → random-number ranges, LJ Metropolis NVT |
 | `kit/qe/` | `co2_relax.in` + pseudopotentials (C, O, N, H PAW) + `run_qe.sh` (energy in Ry and eV, final coordinates, bonds, angles). CO2: C–O 1.175 Å, 180°, ~20 s |
-| `EXAM_BRIEF.md` | brief for Claude Code if AI is allowed |
+| `EXAM_BRIEF.md` | brief for Claude Code if AI is allowed. Start Claude in a folder with the kit's settings (`.claude/settings.json` sets the freeze fix for its Bash tool): `mkdir -p ~/partB && cp -r $AMSKIT/.claude ~/partB/ && cd ~/partB && claude` |
 
 ## A Part B run in 6 commands (CNT + gas example; change the numbers to the question's)
 ```
