@@ -188,6 +188,26 @@ def other():
 
 # ----------------------------------------------------------------------------------------------------- MD wizard
 SKIP_EDIT = {"comps", "keep_comps", "go", "go2"}
+BOND_UNITS = ["N/cm", "N/m", "kcal/mol/A2", "kJ/mol/nm2", "kJ/mol/A2", "eV/A2", "LAMMPS-K"]
+ANGLE_UNITS = ["kcal/mol/rad2", "kJ/mol/rad2", "LAMMPS-K"]
+EDIT_CHOICES = [   # (key pattern, allowed values, hint shown while editing)
+    (r"eps_unit$", ["kcal/mol", "kJ/mol", "K", "eV"], "unit of epsilon in the question"),
+    (r"sig_unit$", ["A", "nm"], "unit of sigma"),
+    (r"(bond_unit|bu_.*)$", BOND_UNITS, "LAMMPS-K = numbers already LAMMPS K (OPLS tables, assignment 2), used as is; any other unit = textbook k, converted and HALVED"),
+    (r"(angle_unit|au_.*)$", ANGLE_UNITS, "LAMMPS-K = used as is; the others = textbook k, HALVED"),
+    (r"layout$", ["bottom", "tube", "centre", "mixed", "layers"], "with a solid: bottom/tube/centre; without: mixed/layers"),
+    (r"boxmode$", ["gas", "liquid", "given"], "gas = ideal gas at P,T; liquid = starting density rho; given = you type the sides"),
+    (r"mix$", ["arithmetic", "geometric"], "arithmetic = Lorentz-Berthelot"),
+    (r"tstat$", ["nose-hoover", "berendsen"], ""),
+    (r"prod_ens$", ["nvt", "npt", "nve"], "production ensemble"),
+    (r"(charges|minimize|msd|c\d+_solid)$", ["y", "n"], ""),
+    (r"c\d+_src$", ["builtin", "cnt", "file"], "source of this molecule kind"),
+    (r"c\d+_name$", None, "builtin names: " + " ".join(BUILTIN)),
+]
+def edit_info(k):
+    for pat, ch, hint in EDIT_CHOICES:
+        if re.match(pat, k): return ch, hint
+    return None, ""
 
 def flatten_comps():
     """write the molecule list into c<i>_ keys so each can be edited"""
@@ -205,7 +225,9 @@ def edit_answers(folder):
     while True:
         keys = [k for k in CFG if k not in SKIP_EDIT]
         hr("SAVED ANSWERS (number = edit it; d NUMBER = delete it so it is asked again; Enter = done, rerun)")
-        for i, k in enumerate(keys, 1): print(f" {i:3d}  {k:16s} = {CFG[k]}")
+        for i, k in enumerate(keys, 1):
+            ch, _ = edit_info(k)
+            print(f" {i:3d}  {k:16s} = {CFG[k]}" + (f"   ({' | '.join(ch)})" if ch else ""))
         note("c0_, c1_ ... = molecule kinds in order (src, name, count, solid, n, m, units, path); ncomp = number of kinds")
         note("to add a molecule kind: raise ncomp, the new kind's questions are then asked")
         c = input("?  edit which (e.g. '3' or '3 7' or 'd 5'): ").strip()
@@ -215,7 +237,13 @@ def edit_answers(folder):
             k = keys[int(tok) - 1] if tok.isdigit() and 0 < int(tok) <= len(keys) else (tok if tok in CFG else None)
             if k is None: print("   no such entry:", tok); continue
             if dele: del CFG[k]; print(f"   deleted {k} (will be asked)"); continue
-            old = CFG[k]; v = input(f"?  {k} [{old}]: ").strip()
+            old = CFG[k]; ch, hint = edit_info(k)
+            if hint: print("   " + hint)
+            if ch: print("   choose: " + " | ".join(ch))
+            while True:
+                v = input(f"?  {k} [{old}]: ").strip()
+                if v == "" or not ch or v in ch: break
+                print("   not allowed; choose one of: " + " | ".join(ch))
             if v == "": continue
             try: CFG[k] = type(old)(v) if not isinstance(old, bool) else v
             except ValueError: print("   kept: not a", type(old).__name__); continue
@@ -483,8 +511,7 @@ def md(cfgpath=None, folder=None, mode=None):
     if btypes:
         note("bond constants: the question's k is the textbook one, E = 1/2 k (r-r0)^2; LAMMPS harmonic E = K (r-r0)^2 -> K = k/2")
         note("LAMMPS-K = the numbers are ALREADY LAMMPS K (OPLS / LAMMPS tables, your assignment 2): used as is. Any other unit = textbook k (E = 1/2 k dr^2): converted and HALVED")
-        u = ask("bond_unit", "unit of the bond constants", next((CFG[k] for k in CFG if k.startswith("bu_")), "N/cm"), str,
-                ["N/cm", "N/m", "kcal/mol/A2", "kJ/mol/nm2", "kJ/mol/A2", "eV/A2", "LAMMPS-K"])
+        u = ask("bond_unit", "unit of the bond constants", next((CFG[k] for k in CFG if k.startswith("bu_")), "N/cm"), str, BOND_UNITS)
         for t, name in btypes:
             kv, r0 = ask_row([(f"bk_{name}", f"k({u})", None, float, None), (f"br_{name}", "r0(A)", None, float, None)], f"bond {name} (type {t})")
             K = kv if u == "LAMMPS-K" else k_conv(kv, u) / 2
@@ -496,7 +523,7 @@ def md(cfgpath=None, folder=None, mode=None):
     if antypes:
         note("angles: textbook E = 1/2 k (theta-theta0)^2 -> LAMMPS K = k/2 (kcal/mol/rad^2)")
         note("angles: LAMMPS-K = use as is (OPLS tables); kcal/mol/rad2 or kJ/mol/rad2 = textbook k, HALVED")
-        u = ask("angle_unit", "unit of the angle constants", next((CFG[k] for k in CFG if k.startswith("au_")), "kcal/mol/rad2"), str, ["kcal/mol/rad2", "kJ/mol/rad2", "LAMMPS-K"])
+        u = ask("angle_unit", "unit of the angle constants", next((CFG[k] for k in CFG if k.startswith("au_")), "kcal/mol/rad2"), str, ANGLE_UNITS)
         for t, name in antypes:
             kv, th = ask_row([(f"ak_{name}", f"k({u})", None, float, None), (f"at_{name}", "theta0(deg)", None, float, None)], f"angle {name} (type {t})")
             K = kv if u == "LAMMPS-K" else (kv if u == "kcal/mol/rad2" else kv / 4.184) / 2
