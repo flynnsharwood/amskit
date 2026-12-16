@@ -25,6 +25,6 @@ V=$(where vmd vmd); if [ -n "$V" ]; then echo 'puts "VMDOK"; quit' > v.tcl; time
 [ -f "$K/kit/build/chiraltube/chiraltube.py" ] && { timeout 60 python3 "$K/kit/build/chiraltube/chiraltube.py" "$K/kit/build/chiraltube/graphene_a2.46.in" ct.xyz -indexn4m4 -r19 </dev/null >ct.out 2>&1; [ -s ct.xyz ] && row chiraltube "OK   (4,4) x20: $(head -1 ct.xyz) atoms ($(sed -n 2p ct.xyz | cut -c1-60))" || row chiraltube "FAILED: $T/ct.out (fallback: kit/build/build_cnt.py 4 4 49)"; } || row chiraltube "missing (update kit, or copy tools_chiraltube from the pen drive)"
 python3 -c 'import numpy, matplotlib' 2>/dev/null && row python3 "OK   numpy + matplotlib" || row python3 "MISSING numpy/matplotlib: python3 -m pip install --user numpy matplotlib  (or install.sh --tools)"
 for a in avogadro2 avogadro libreoffice soffice evince okular xdg-open code; do command -v $a >/dev/null && found="$found $a"; done; row "apps" "${found:-none found}"
-row "content" "$( [ -d "$K/content/slides" ] && echo "OK   $K/content ($(find "$K/content" -type f | wc -l) files)" || echo "NOT unpacked: bash ~/amskit/install.sh --content")"
+row "content" "$( [ -f "$K/content/00_INDEX.pdf" ] && echo "OK   $K/content ($(find "$K/content" -type f | wc -l) files)" || echo "NOT unpacked: bash ~/amskit/install.sh --content")"
 row "CPU / disk" "$(nproc --all) threads, $(df -h "$HOME" | awk 'NR==2{print $4}') free"
 cd /; rm -rf "$T"

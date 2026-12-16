@@ -29,9 +29,10 @@ matching mpirun. Max ranks = physical cores; 4 is plenty. Run `bash ~/amskit/too
 - GCMC with an empty start giving <N> ~ 0 at low RH is physical (ideal-gas N ~ 1e-4); run `-var start full` for the
   desorption branch and compare.
 - `kit/mc/mc_examples.py`, `kit/qe/` (pw.x relax, pseudopotentials included, run_qe.sh).
-- `content/slides/` (class slides: cite slide deck + page for any formula/parameter you use), `content/example_files/`,
-  `content/own_files/` (the student's assignment 2 LAMMPS water + n-decane and assignment 1 QE CNT + H2),
-  `content/study_pdfs/005.exam_skeletons.pdf` (Part B look-up: data file, force-field units, input skeleton, errors, comments).
+- `content/00_INDEX.pdf` (map of everything), `content/2_Class_slides/` (cite deck + page), `content/3_Course_lab_files/`,
+  `content/4_My_own_work/` (assignment 2 LAMMPS water + n-decane, assignment 1 QE CNT + H2, my_notes),
+  `content/1_PartB_quick_lookup/PartB_lookup_A4.pdf` (data file, force-field units, input skeleton, errors, comments),
+  `content/5_Worked_solutions/` (D23 Part B worked plan + practice run). `kit/partb/partb.py` builds and runs MD setups from typed numbers.
   `pdftotext file.pdf -` works for reading the PDFs.
 
 ## Course conventions (Prof. Ghosh's slides)

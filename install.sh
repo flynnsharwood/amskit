@@ -16,14 +16,14 @@ if ! has --content; then
   chmod +x "$D"/bin/* "$D"/*.sh "$D"/kit/*/*/run.sh 2>/dev/null
   bash "$D/fix.sh" >/dev/null && echo "== fixes in ~/.bashrc (HWLOC, OMP threads, PATH)"
 fi
-if [ ! -d "$D/content/slides" ] || has --content; then
+if [ ! -f "$D/content/00_INDEX.pdf" ] || has --content; then
   echo "== content (slides, example files, own files, notes): encrypted download"
   T=$(mktemp -d)
   for p in aa ab ac ad ae af; do get "https://github.com/$REPO/releases/download/content/content.tar.enc.$p" > "$T/$p" 2>/dev/null || { rm -f "$T/$p"; break; }; done
   if ls "$T"/a? >/dev/null 2>&1; then
     for try in 1 2 3; do
       read -r -s -p "content password: " PW </dev/tty; echo
-      cat "$T"/a? | openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PW" 2>/dev/null | tar x -C "$D" 2>/dev/null && { echo "   unpacked -> $D/content"; break; }
+      cat "$T"/a? | openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PW" 2>/dev/null | tar x -C "$D" 2>/dev/null && { rm -rf "$D/content/slides" "$D/content/example_files" "$D/content/own_files" "$D/content/my_notes" "$D/content/study_pdfs"; echo "   unpacked -> $D/content (open $D/content/00_INDEX.pdf)"; break; }
       echo "   wrong password"; done
   else echo "!! content download failed (use the pen drive copy)"; fi
   rm -rf "$T"

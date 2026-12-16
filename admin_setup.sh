@@ -18,7 +18,7 @@
 #  3 kit + decrypted content in /opt/amskit (read-only for users; copy a template to your home to run it).
 #  4 if the apt lmp lacks shake / gcmc / coul/long, or VMD / packmol / pw.x are still missing: micromamba envs in
 #    /opt/amskit/mamba (conda-forge), readable by all.
-#  5 commands in /usr/local/bin: amslmp, amscheck, vmdsw, chiraltube, (vmd, packmol, pw.x from the envs if the system has none).
+#  5 commands in /usr/local/bin: amslmp, amscheck, vmdsw, chiraltube, partb, (vmd, packmol, pw.x from the envs if the system has none).
 #  6 snap LibreOffice / Firefox: allow pen drives (removable-media).
 #  7 runs the check as a normal user.
 set -uo pipefail
@@ -31,7 +31,7 @@ export HWLOC_COMPONENTS=-gl OMP_NUM_THREADS=1
 
 if has --undo; then
   sed -i '/^# amskit begin$/,/^# amskit end$/d' /etc/environment; rm -f /etc/profile.d/amskit.sh; sed -i '/# amskit$/d' /etc/bash.bashrc
-  for c in amslmp amscheck vmdsw chiraltube vmd packmol pw.x; do f=/usr/local/bin/$c
+  for c in amslmp amscheck vmdsw chiraltube partb vmd packmol pw.x; do f=/usr/local/bin/$c
     { [ -L "$f" ] && readlink "$f" | grep -q "^$O"; } || grep -qs amskit "$f" && rm -f "$f"; done
   [ -f /etc/claude-code/.amskit ] && rm -f /etc/claude-code/managed-settings.json /etc/claude-code/.amskit
   [ -f /usr/local/bin/claude.amskit ] && rm -f /usr/local/bin/claude /usr/local/bin/claude.amskit
@@ -73,14 +73,14 @@ grep -E '^(HWLOC_COMPONENTS|OMP_NUM_THREADS|AMSKIT|MAMBA_ROOT_PREFIX)=' /etc/env
 echo "== 3/7 kit + content -> $O"
 mkdir -p "$O"
 get "https://github.com/$REPO/archive/refs/heads/main.tar.gz" | tar xz --no-same-owner --strip-components=1 -C "$O" || { echo "kit download failed: internet?"; exit 1; }
-if [ ! -d "$O/content/slides" ]; then
+if [ ! -f "$O/content/00_INDEX.pdf" ]; then
   T=$(mktemp -d)
   for p in aa ab ac ad ae af; do get "https://github.com/$REPO/releases/download/content/content.tar.enc.$p" > "$T/$p" 2>/dev/null || { rm -f "$T/$p"; break; }; done
   n=$(ls "$T" | wc -l); echo "   downloaded $n parts, $(du -sh "$T" | cut -f1)"
   if [ "$n" -gt 0 ]; then
     for try in 1 2 3; do
       PW=${AMSKIT_PW:-}; [ -z "$PW" ] && { read -r -s -p "   content password: " PW </dev/tty; echo; }
-      if cat "$T"/a? | openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PW" 2>/dev/null | tar x --no-same-owner -C "$O"; then echo "   content unpacked"; break; fi
+      if cat "$T"/a? | openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PW" 2>/dev/null | tar x --no-same-owner -C "$O"; then rm -rf "$O/content/slides" "$O/content/example_files" "$O/content/own_files" "$O/content/my_notes" "$O/content/study_pdfs"; echo "   content unpacked ($O/content/00_INDEX.pdf)"; break; fi
       echo "   wrong password (or broken download)"; unset AMSKIT_PW; done
   else echo "   !! content download failed: copy it from the pen drive"; fi
   rm -rf "$T"
@@ -109,6 +109,7 @@ else echo "   nothing missing (system lmp has shake, gcmc, coul/long, pppm)"; fi
 echo "== 5/7 commands in /usr/local/bin"
 ln -sf "$O/bin/amslmp" /usr/local/bin/amslmp
 ln -sf "$O/bin/chiraltube" /usr/local/bin/chiraltube
+ln -sf "$O/bin/partb" /usr/local/bin/partb
 printf '#!/bin/sh\n# amskit\nexec bash %s/tools.sh "$@"\n' "$O" > /usr/local/bin/amscheck
 printf '#!/bin/sh\n# amskit: VMD with software OpenGL (black window / crash on Intel graphics)\nLIBGL_ALWAYS_SOFTWARE=1 exec vmd "$@"\n' > /usr/local/bin/vmdsw
 chmod 755 /usr/local/bin/amscheck /usr/local/bin/vmdsw

@@ -33,17 +33,19 @@ Fallback without the shortlink: `https://github.com/flynnsharwood/amskit` → Co
 ## What is where
 | Path | What |
 |---|---|
-| `content/slides/` | the 10 class slide decks + `00_ALL_SLIDES_compiled_bookmarked.pdf` (one file, bookmarks, search) |
-| `content/example_files/` | MD_tutorial.pptx, QE (BURAI) tutorial, Packmol + Avogadro guides |
-| `content/own_files/` | your assignment 2 (LAMMPS water + decane: input, packmol, VMD scripts, gr_code.py, plot_thermo.py) and assignment 1 (QE CNT + H2) |
-| `content/my_notes/` | your notes |
-| `content/study_pdfs/` | Claude-made study files (overview, post-midsem notes, PYQ solutions, **005 exam skeletons**, recall bank, formula sheet). Not "own handwritten notes": use in Part B only if the IC allows it |
+| `content/` | **the course files, same folders as the pen-drive `exam_open_book/`; open `content/00_INDEX.pdf` first** (where everything is and when to open it) |
+| `content/1_PartB_quick_lookup/` | Part B look-up (plan, build, data file, units, input skeleton, errors, analysis, comments, DFT, MC), traps, formula sheet |
+| `content/2_Class_slides/` | the 10 class decks + `00_ALL_SLIDES_compiled_bookmarked.pdf` |
+| `content/3_Course_lab_files/` | MD_tutorial.pptx, QE (BURAI) tutorial, Packmol + Avogadro guides |
+| `content/4_My_own_work/` | assignment 2 (LAMMPS water + decane), assignment 1 (QE CNT + H2), my_notes |
+| `content/5_Worked_solutions/` .. `8_Practice_questions/` | PYQ + assignment solutions, D23 practice run, theory notes, past papers, practice questions |
 | `kit/build/` | `build_cnt.py n m L` (CNT xyz, numpy only), `make_molecule.py O2/N2/CO2/H2O/CH4/Ar`, `xyz2lammps.py` (packed xyz → data file with bonds, angles, molecule IDs, charges; replaces VMD TopoTools); `chiraltube/` = ChiralTube (any (n,m) CNT, plain python3; command `chiraltube CELL.in out.xyz -indexn4m4 -r19`, parameters explained in its README; not an Avogadro extension: open the xyz in Avogadro with File > Open) |
 | `kit/lammps/cnt_gas/` | frozen (4,4) CNT in O2/N2 21:79, 298 K NVT, g(r) C-O / C-N, MSD (Dec 2023 Part B type). `bash run.sh` = build + pack + data + run + plots, ~30 s |
 | `kit/lammps/water_spce/` | SPC/E water, SHAKE + PPPM, NVT → NPT: density 0.99-1.00, O-O peak 2.75 Å, D 2-3e-5 cm²/s (noisy in 10 ps). ~10-20 s |
 | `kit/lammps/lj_argon/` | LJ argon (reduced units), no data file: g(r) peak 1.09 σ, D 0.032 σ²/τ. ~10 s |
 | `kit/lammps/gcmc_water/` | GCMC water uptake (μVT) in a 1.2 nm box: `amslmp -var RH 0.2 -in in.gcmc_water` (empty start: ⟨N⟩≈0, physical) and `-var start full` (desorption branch: RH 1.0 → 53 molecules, RH 0.2 empties) |
 | `kit/analysis/` | `plot_thermo.py log.lammps dt_fs` (every column vs ps + averages), `plot_rdf.py rdf.dat labels` (peak, coordination), `plot_msd.py msd.dat x dt_fs` (D in cm²/s) |
+| `kit/partb/partb.py` (command `partb`) | **offline Part B guide**: menu 1 asks the question's numbers row by row and builds + runs + plots an MD system (gas on a CNT/surface, liquid, mixture, layers; frozen solid; charges -> PPPM), writes ANSWERS.md (tables with working, results, draft comments, limitations); menu 2 calculators; menu 3 other templates |
 | `kit/mc/mc_examples.py` | pi, sample-mean + importance sampling, Metropolis (step size vs acceptance), probability table → random-number ranges, LJ Metropolis NVT |
 | `kit/qe/` | `co2_relax.in` + pseudopotentials (C, O, N, H PAW) + `run_qe.sh` (energy in Ry and eV, final coordinates, bonds, angles). CO2: C–O 1.175 Å, 180°, ~20 s |
 | `EXAM_BRIEF.md` | brief for Claude Code if AI is allowed. Start Claude in a folder with the kit's settings (`.claude/settings.json` sets the freeze fix for its Bash tool): `mkdir -p ~/partB && cp -r $AMSKIT/.claude ~/partB/ && cd ~/partB && claude` |
