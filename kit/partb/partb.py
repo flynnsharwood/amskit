@@ -252,6 +252,25 @@ def edit_answers(folder):
             CFG.pop("comps", None); CFG.pop("keep_comps", None)
     json.dump(CFG, open(os.path.join(folder, "partb.json"), "w"), indent=1)
 
+class Tee:
+    def __init__(self, path): self.f = open(path, "a"); self.o = sys.__stdout__
+    def write(self, t): self.o.write(t); self.f.write(t); self.f.flush()
+    def flush(self): self.o.flush(); self.f.flush()
+
+def read_rdf(path):
+    """last complete block of a LAMMPS 'fix ave/time ... mode vector' rdf file -> array (index, r, g1, c1, g2, c2, ...)"""
+    import numpy as np
+    blocks, cur, n = [], [], 0
+    for line in open(path):
+        if line.startswith("#"): continue
+        t = line.split()
+        if len(t) == 2: n = int(t[1]); cur = []; continue
+        if not t: continue
+        cur.append([float(x) for x in t])
+        if n and len(cur) == n: blocks.append(cur); cur = []
+    if not blocks: raise ValueError("no complete block in rdf.dat")
+    return np.array(blocks[-1])
+
 def md(cfgpath=None, folder=None, mode=None):
     global CFG, AUTO
     if cfgpath:
@@ -272,6 +291,7 @@ def md(cfgpath=None, folder=None, mode=None):
             elif mode == "n": CFG = {}
             else: note("Enter keeps each old answer")
     os.makedirs(folder, exist_ok=True)
+    if not isinstance(sys.stdout, Tee): sys.stdout = Tee(os.path.join(folder, "partb.log"))
     save = lambda: json.dump(CFG, open(os.path.join(folder, "partb.json"), "w"), indent=1)
     W = []   # working lines for ANSWERS.md
 
@@ -637,9 +657,10 @@ def md(cfgpath=None, folder=None, mode=None):
     if pairs:
         labels = [f"{dict(atypes)[a]}-{dict(atypes)[b]}" for a, b in pairs]
         run(f'python3 "{AN}/plot_rdf.py" rdf.dat ' + " ".join(labels), folder, show=False)
+        rdferr = ""
         try:
             import numpy as np
-            d = np.loadtxt(os.path.join(folder, "rdf_last.csv"), delimiter=",", skiprows=1)
+            d = read_rdf(os.path.join(folder, "rdf.dat"))[:, 1:]       # drop the index column -> r, g1, c1, ...
             r = d[:, 0]
             for j, lab in enumerate(labels):
                 g = d[:, 1 + 2 * j]; gs = np.convolve(g, np.ones(3) / 3, mode="same")
@@ -649,7 +670,8 @@ def md(cfgpath=None, folder=None, mode=None):
                 a, b = lab.split("-"); sa, ea = lj[a]; sb, eb = lj[b]
                 s = (sa + sb) / 2 if mixr == "arithmetic" else math.sqrt(sa * sb); e = math.sqrt(ea * eb)
                 rdfinfo.append((lab, r[nz], (r[first], g[first]) if first is not None else None, 2**(1/6)*s, e, g[-5:].mean()))
-        except Exception as ex: note(f"rdf parse: {ex}")
+        except Exception as ex:
+            rdferr = f"{type(ex).__name__}: {ex}"; note(f"g(r) numbers could not be read ({rdferr}); read them off rdf.png")
         for lab, r0_, fp, rm, e, gl in rdfinfo:
             print(f"   {lab}: g rises at {r0_:.2f} A; first peak " + (f"{fp[0]:.2f} A (g = {fp[1]:.2f})" if fp else "none clear") + f"; theory r_min = {rm:.2f} A; eps/kT = {e/kT:.3f}; g at large r = {gl:.2f}")
     Dtxt = ""
@@ -691,6 +713,8 @@ def md(cfgpath=None, folder=None, mode=None):
     for k, (v, s) in res.items(): A.append(f"- {k}: {v:.4g} +/- {s:.3g}")
     for lab, r0_, fp, rm, e, gl in rdfinfo:
         A.append(f"- g(r) {lab}: rises from {r0_:.2f} A; first peak " + (f"at {fp[0]:.2f} A, height {fp[1]:.2f}" if fp else "not clear (noise)") + f"; theory r_min = {rm:.2f} A; g -> {gl:.2f} at large r")
+    if pairs and not rdfinfo:
+        A.append(f"- g(r) {', '.join(labels)}: see rdf.png (automatic peak reading failed: {rdferr or 'no peak found'}); read the first peak and compare with r_min in the table above")
     if Dtxt: A.append(f"- D = {Dtxt} cm^2/s (MSD slope / 6)")
     A += ["- plots: thermo_*.png (each vs time in ps, units on the axes), rdf.png" + (", msd.png" if domsd else ""), "",
           "## Draft comments (observation -> why -> so what). Check each against YOUR plots before writing it."]
